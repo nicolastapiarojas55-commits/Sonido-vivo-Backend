@@ -17,15 +17,22 @@ Tienda Sonido Vivo, una tienda de instrumentos musicales, equipos de sonido y ac
 ## Estructura del proyecto
 ```
 Sonido-vivo-Backend/
-├── Controller/   usuarioController.js
+├── constants/    (constantes del proyecto)
+├── Controller/   authController.js, catalogoController.js, pedidoController.js,
+│                 productoController.js, ubicacionController.js, usuarioController.js
 ├── Database/     db.js, init.sql, initDB.js, seed.sql
 ├── Docs/         swagger.js
+├── Dto/          producto.dto.js, usuario.dto.js
 ├── Model/        usuarioModel.js
-├── Repository/   usuarioRepository.js
-├── Routes/       authRoutes.js, usuarioRoutes.js
-├── Service/      usuarioService.js
-├── Utils/        authMiddleware.js, jwt.js
-├── .env.example
+├── Repository/   catalogoRepository.js, pedidoRepository.js, productoRepository.js,
+│                 ubicacionRepository.js, usuarioRepository.js
+├── Routes/       authRoutes.js, catalogoRoutes.js, pedidoRoutes.js,
+│                 productoRoutes.js, ubicacionRoutes.js, usuarioRoutes.js
+├── Service/      catalogoService.js, pedidoService.js, productoService.js,
+│                 ubicacionService.js, usuarioService.js
+├── Utils/        authMiddleware.js, jwt.js, tokenBlacklist.js, validadores.js
+├── env.example
+├── package.json
 └── server.js
 ```
 Flujo: Ruta → Controller (responde con el estado HTTP) → Service (reglas del negocio) → Repository (SQL) → PostgreSQL. El Model define el usuario que se devuelve, sin contraseña.
