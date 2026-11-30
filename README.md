@@ -95,7 +95,7 @@ Completar `.env` con `PORT`, `HOST`, `CORS_ORIGINS`, `DB_HOST`, `DB_PORT`, `DB_N
 | Listar usuarios | Listo |
 | Modificar usuario | Listo |
 | Eliminar o desactivar usuario | Listo |
-| Catálogo y pedidos | Pendiente |
+| Catálogo y pedidos | Listo |
 
 ## Pruebas
 **Herramientas utilizadas:**
