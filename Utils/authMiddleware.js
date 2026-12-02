@@ -2,7 +2,7 @@ const { jwtVerify } = require('jose');
 const { estaTokenRevocado } = require('./tokenBlacklist');
 const usuarioRepo = require('../Repository/usuarioRepository');
 
-const secret = new TextEncoder().encode(process.env.JWT_SECRET); // ajusta si tu env se llama distinto
+const secret = new TextEncoder().encode(process.env.JWT_SECRET);
 
 async function verificarToken(req, res, next) {
   const authHeader = req.headers.authorization;
