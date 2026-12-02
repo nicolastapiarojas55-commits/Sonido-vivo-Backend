@@ -10,7 +10,7 @@ const ubicacionRoutes = require('./Routes/ubicacionRoutes');
 const { inicializarBaseDeDatos } = require('./Database/initDB');
 const swaggerUi = require('swagger-ui-express');
 const swaggerDoc = require('./Docs/swagger');
-
+const reporteRoutes = require('./Routes/reporteRoutes');
 const app = express();
 
 const origenes = (process.env.CORS_ORIGINS || 'http://localhost:5173')
@@ -30,6 +30,7 @@ app.use('/api/v1/productos', productoRoutes);
 app.use('/api/v1/catalogo', catalogoRoutes);
 app.use('/api/v1/ubicaciones', ubicacionRoutes);
 app.use('/api/v1/pedidos', pedidoRoutes);
+app.use('/api/v1/reportes', reporteRoutes);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDoc));
 app.use((req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
 

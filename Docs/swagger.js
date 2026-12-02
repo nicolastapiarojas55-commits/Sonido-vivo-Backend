@@ -13,7 +13,7 @@ module.exports = {
   info: {
     title: 'API Sonido Vivo',
     version: '1.0.0',
-    description: 'Autenticación, usuarios, productos, pedidos, catálogo y ubicaciones de la tienda Sonido Vivo.'
+    description: 'Autenticación, usuarios, productos, pedidos, catálogo, ubicaciones y reportes de la tienda Sonido Vivo.'
   },
   servers: [{ url: '/', description: 'Servidor actual' }],
   components: {
@@ -65,7 +65,7 @@ module.exports = {
         properties: {
           nombre: { type: 'string', example: 'Ana María' },
           apellidos: { type: 'string' },
-          email: { type: 'string' , example: 'ana2@duoc.cl'},
+          email: { type: 'string', example: 'ana2@duoc.cl' },
           fechaNacimiento: { type: 'string', format: 'date' },
           tipo: { type: 'string', enum: ['Administrador', 'Vendedor', 'Cliente'],
                   description: 'Solo el Administrador puede cambiarlo' }
@@ -379,7 +379,8 @@ module.exports = {
     },
     '/api/v1/catalogo/modelos': {
       get: {
-        tags: ['Catálogo'], summary: 'Listar modelos', parameters: [
+        tags: ['Catálogo'], summary: 'Listar modelos',
+        parameters: [
           { name: 'marcaId', in: 'query', required: false, schema: { type: 'integer' }, example: 1 }
         ],
         responses: {
@@ -454,6 +455,35 @@ module.exports = {
           401: error('Token ausente, inválido o vencido'),
           403: error('Rol insuficiente'),
           404: error('Pedido no encontrado')
+        }
+      }
+    },
+    '/api/v1/reportes/ventas': {
+      get: {
+        tags: ['Reportes'], summary: 'Resumen de ventas por período (solo Administrador)', security: seguridad,
+        parameters: [
+          { name: 'desde', in: 'query', schema: { type: 'string', format: 'date' }, example: '2026-11-01', description: 'Por defecto, hace 30 días' },
+          { name: 'hasta', in: 'query', schema: { type: 'string', format: 'date' }, example: '2026-12-01', description: 'Por defecto, hoy' }
+        ],
+        responses: {
+          200: { description: 'Total vendido, pedidos por estado, ventas por día y productos más vendidos' },
+          400: error('Fechas inválidas'),
+          401: error('Token ausente, inválido o vencido'),
+          403: error('Rol insuficiente')
+        }
+      }
+    },
+    '/api/v1/reportes/stock-critico': {
+      get: {
+        tags: ['Reportes'], summary: 'Productos con stock bajo (Administrador y Vendedor)', security: seguridad,
+        parameters: [
+          { name: 'umbral', in: 'query', schema: { type: 'integer' }, example: 5, description: 'Stock máximo para considerar crítico (por defecto 5)' }
+        ],
+        responses: {
+          200: { description: 'Umbral usado y lista de productos con stock menor o igual' },
+          400: error('Umbral inválido'),
+          401: error('Token ausente, inválido o vencido'),
+          403: error('Rol insuficiente')
         }
       }
     }
