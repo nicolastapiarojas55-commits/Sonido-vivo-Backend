@@ -1,46 +1,8 @@
 const bcrypt = require('bcryptjs');
 const repo = require('../Repository/usuarioRepository');
-const { generarToken } = require('../Utils/jwt');
 const error = (status, mensaje) => ({ status, mensaje });
 
-//registro publico-servidor fija rol cliente
-async function registrar(datos) {
-  const usuarioCreado = await crearUsuario(datos, 'Cliente');
-  const token = await generarToken({ id: usuarioCreado.id, email: usuarioCreado.email, tipo: usuarioCreado.tipo });
-  return {
-    mensaje: 'Usuario registrado exitosamente', token, usuario: usuarioCreado
-  };
-}
 
-  
-async function login(datos) {
-  const { email, password } = datos;
-
-  const usuario = await repo.buscarPorEmail(email);
-  if (!usuario || !usuario.activo) throw error(401, 'Credenciales incorrectas');
-
-  const passwordValida = await bcrypt.compare(password, usuario.password);
-  if (!passwordValida) {
-    throw error(401, 'Credenciales incorrectas');
-  }
-
-  const payload = {
-    id: usuario.id,
-    email: usuario.email,
-    tipo: usuario.tipo
-  };
-  const token = await generarToken(payload);
-
-  return {
-    mensaje: `Bienvenido ${usuario.nombre} a tienda sonido vivo`,
-    token: token,
-    usuario: {
-      id: usuario.id,
-      nombre: usuario.nombre,
-      tipo: usuario.tipo
-    }
-  };
-}
 
 async function listar() {
   return await repo.listar();
@@ -122,4 +84,4 @@ async function crear(entrada) {
   return await crearUsuario(entrada, entrada.tipo);
 }
 
-module.exports = { registrar, login, listar, obtener, actualizar, eliminar, crear, activar };
+module.exports = { listar, obtener, actualizar, eliminar, crear, activar };
