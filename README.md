@@ -71,7 +71,6 @@ Documentación: `http://[IP-EC2]:3000/api-docs`. Base: `/api/v1`.
 - **Contraseñas:** `bcryptjs` (costo 10). Es lento a propósito y usa una sal distinta por usuario, por eso es adecuado para contraseñas. Nunca se guardan en texto plano.
 - **JWT:** firmado con HS256 y vigencia de 2 horas. La clave está en `.env`, fuera del repositorio. Cada ruta protegida revisa firma, algoritmo y expiración: `401` si falla, `403` si el rol no alcanza.
 - **Datos ajenos:** un usuario solo accede a su propia cuenta.
-- **Pendiente:** HTTPS, límite de intentos de login y revocación del token al cerrar sesión.
 
 
 

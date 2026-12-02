@@ -1,5 +1,6 @@
 const { Pool } = require('pg');
 require('dotenv').config();
+const useSSL = process.env.DB_SSL === 'true';
 
 module.exports = new Pool({
   host: process.env.DB_HOST,
@@ -7,5 +8,5 @@ module.exports = new Pool({
   database: process.env.DB_NAME,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
-  ssl: { rejectUnauthorized: false } // RDS suele exigir SSL
+  ssl: useSSL ? { rejectUnauthorized: false } : false,
 });
