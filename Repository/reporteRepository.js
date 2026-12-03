@@ -63,13 +63,24 @@ async function topProductos(desde, hasta) {
 }
 
 async function stockCritico(umbral) {
-  const r = await pool.query(
-    `SELECT id, codigo, nombre, categoria, stock
-     FROM producto WHERE stock <= $1
-     ORDER BY stock, nombre`,
-    [umbral]
-  );
-  return r.rows;
+    const r = await pool.query(
+        `SELECT id, codigo, nombre, categoria, stock
+         FROM producto
+         WHERE stock <= $1
+         ORDER BY stock ASC, nombre ASC`,
+        [umbral]
+    );
+    return r.rows;
 }
 
-module.exports = { resumen, unidadesVendidas, porEstado, porDia, topProductos, stockCritico };
+async function porCategoria() {
+    const r = await pool.query(
+        `SELECT categoria, COUNT(*)::int AS productos, COALESCE(SUM(stock),0)::int AS "stockTotal"
+         FROM producto
+         GROUP BY categoria
+         ORDER BY categoria`
+    );
+    return r.rows;
+}
+
+module.exports = { resumen, unidadesVendidas, porEstado, porDia, topProductos, stockCritico, porCategoria };

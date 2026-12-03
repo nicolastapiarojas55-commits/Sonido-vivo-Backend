@@ -15,5 +15,9 @@ async function stockCritico(req, res) {
   try { res.json(await service.stockCritico(req.query)); }
   catch (e) { responderError(res, e); }
 }
+async function categorias(req, res) {
+  try { res.json(await service.categorias()); }
+  catch (e) { responderError(res, e); }
+}
 
-module.exports = { ventas, stockCritico };
+module.exports = { ventas, stockCritico, categorias };

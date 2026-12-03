@@ -46,4 +46,8 @@ async function stockCritico(consulta) {
   return { umbral, productos: await repo.stockCritico(umbral) };
 }
 
-module.exports = { ventas, stockCritico };
+async function categorias() {
+  return await repo.porCategoria();
+}
+
+module.exports = { ventas, stockCritico, categorias };

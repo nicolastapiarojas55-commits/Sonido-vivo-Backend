@@ -486,6 +486,16 @@ module.exports = {
           403: error('Rol insuficiente')
         }
       }
+    },
+    '/api/v1/reportes/categorias': {
+  get: {
+    tags: ['Reportes'], summary: 'Cantidad de productos y stock total por categoría (Administrador y Vendedor)', security: seguridad,
+    responses: {
+      200: { description: 'Lista de categorías con su cantidad de productos y stock total' },
+      401: error('Token ausente, inválido o vencido'),
+      403: error('Rol insuficiente')
     }
+  }
+}
   }
 };
