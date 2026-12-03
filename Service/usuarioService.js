@@ -84,4 +84,35 @@ async function crear(entrada) {
   return await crearUsuario(entrada, entrada.tipo);
 }
 
-module.exports = { listar, obtener, actualizar, eliminar, crear, activar };
+async function obtenerPerfil(id) {
+  const perfil = await repo.buscarPerfil(id);
+  if (!perfil) throw error(404, 'Usuario no encontrado');
+  return perfil;
+}
+
+async function actualizarPerfil(id, datos) {
+  const actual = await repo.buscarPorId(id);
+  if (!actual) throw error(404, 'Usuario no encontrado');
+  if (datos.email !== actual.email) {
+    const otro = await repo.buscarPorEmail(datos.email);
+    if (otro && otro.id !== actual.id) throw error(409, 'El correo ya está registrado');
+  }
+  try {
+    return await repo.actualizarPerfil(id, actual.tipo, datos);
+  } catch (e) {
+    if (e.code === '23505') throw error(409, 'El correo ya está registrado');
+    throw e;
+  }
+}
+
+async function cambiarPassword(id, passwordActual, passwordNueva) {
+  const hash = await repo.obtenerHash(id);
+  if (!hash) throw error(404, 'Usuario no encontrado');
+  if (!(await bcrypt.compare(passwordActual, hash)))
+    throw error(400, 'La contraseña actual no es correcta'); // 400, no 401
+  if (passwordActual === passwordNueva)
+    throw error(400, 'La nueva contraseña debe ser distinta de la actual');
+  await repo.actualizarPassword(id, await bcrypt.hash(passwordNueva, 10));
+}
+
+module.exports = { listar, obtener, actualizar, eliminar, crear, activar, obtenerPerfil, actualizarPerfil, cambiarPassword, crearUsuario };

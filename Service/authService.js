@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const repo = require('../Repository/usuarioRepository');
 const error = (status, mensaje) => ({ status, mensaje });
 const { generarToken } = require('../Utils/jwt');
+const { crearUsuario } = require('./usuarioService');
 
 async function registrar(datos) {
   const usuarioCreado = await crearUsuario(datos, 'Cliente');

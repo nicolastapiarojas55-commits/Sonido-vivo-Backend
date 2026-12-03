@@ -64,4 +64,51 @@ async function listar() {
   const r = await pool.query(`SELECT ${COLUMNAS} FROM usuario`);
   return r.rows;
 }
-module.exports = { buscarPorEmail, buscarPorRun, crear, listar, buscarPorId, actualizar, desactivar, activar };
+async function buscarPerfil(id) {
+  const r = await pool.query(
+    `SELECT u.id, u.run, u.nombre, u.apellidos, u.email, u.tipo,
+            to_char(u.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento,
+            c.direccion, c.telefono, c.comuna_id
+     FROM usuario u
+     LEFT JOIN cliente c ON c.usuario_id = u.id
+     WHERE u.id = $1`, [id]);
+  return r.rows[0] || null;
+}
+
+async function actualizarPerfil(id, tipo, d) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `UPDATE usuario SET nombre=$1, apellidos=$2, email=$3, fecha_nacimiento=$4 WHERE id=$5`,
+      [d.nombre, d.apellidos, d.email, d.fechaNacimiento, id]);
+if (tipo === 'Cliente') {
+    await client.query(
+      `INSERT INTO cliente (usuario_id, direccion, telefono, comuna_id)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (usuario_id) DO UPDATE
+      SET direccion = EXCLUDED.direccion,
+          telefono  = EXCLUDED.telefono,
+          comuna_id = EXCLUDED.comuna_id`,
+      [id, d.direccion, d.telefono, d.comunaId]);
+  }
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+  return buscarPerfil(id);
+}
+
+async function obtenerHash(id) {
+  const r = await pool.query('SELECT password FROM usuario WHERE id = $1', [id]);
+  return r.rows[0]?.password || null;
+}
+
+async function actualizarPassword(id, hash) {
+  await pool.query('UPDATE usuario SET password = $1 WHERE id = $2', [hash, id]);
+}
+
+module.exports = { buscarPorEmail, buscarPorRun, crear, listar, buscarPorId, actualizar, desactivar, activar, buscarPerfil, actualizarPerfil, obtenerHash, actualizarPassword };

@@ -86,4 +86,35 @@ function actualizarRequestDto(body) {
     return datos;
 }
 
-module.exports = { registroRequestDto, loginRequestDto, crearUsuarioRequestDto, actualizarRequestDto };
+function actualizarPerfilRequestDto(body = {}) {
+  const nombre = String(body.nombre ?? '').trim();
+  const apellidos = String(body.apellidos ?? '').trim();
+  const email = String(body.email ?? '').trim().toLowerCase();
+  if (nombre.length < 2 || nombre.length > 50) throw error(400, 'Nombre inválido');
+  if (apellidos.length < 2 || apellidos.length > 50) throw error(400, 'Apellidos inválidos');
+  validarCorreo(email);
+
+  const fechaNacimiento = body.fechaNacimiento || null;
+  if (fechaNacimiento) validarFecha(fechaNacimiento);
+
+  const telefono = body.telefono ? String(body.telefono).trim() : null;
+  if (telefono && !/^\+?\d{8,12}$/.test(telefono)) throw error(400, 'Teléfono inválido');
+
+  const comunaId = body.comunaId ? Number(body.comunaId) : null;
+  if (comunaId !== null && !Number.isInteger(comunaId)) throw error(400, 'Comuna inválida');
+
+  const direccion = body.direccion ? String(body.direccion).trim() : null;
+  if (direccion && direccion.length > 100) throw error(400, 'La dirección no puede superar 100 caracteres');
+
+  return { nombre, apellidos, email, fechaNacimiento, telefono, comunaId, direccion };
+}
+
+function cambiarPasswordRequestDto(body = {}) {
+  const { passwordActual, passwordNueva } = body;
+  if (typeof passwordActual !== 'string' || !passwordActual)
+    throw error(400, 'Debes indicar la contraseña actual');
+  validarPassword(passwordNueva);
+  return { passwordActual, passwordNueva };
+}
+
+module.exports = { registroRequestDto, loginRequestDto, crearUsuarioRequestDto, actualizarRequestDto, actualizarPerfilRequestDto, cambiarPasswordRequestDto };

@@ -1,6 +1,5 @@
 const service = require('../Service/usuarioService');
-const { crearUsuarioRequestDto, actualizarRequestDto } = require('../Dto/usuario.dto');
-
+const { crearUsuarioRequestDto, actualizarRequestDto, actualizarPerfilRequestDto, cambiarPasswordRequestDto } = require('../Dto/usuario.dto');
 
 
 async function listar(req, res) {
@@ -47,4 +46,22 @@ async function crear(req, res) {
   catch (e) { responderError(res, e); }
 }
 
-module.exports = { listar, obtener, actualizar, eliminar, crear, activar };
+async function obtenerPerfil(req, res) {
+  try { res.status(200).json(await service.obtenerPerfil(req.usuario.id)); }
+  catch (e) { responderError(res, e); }
+}
+async function actualizarPerfil(req, res) {
+  try {
+    const datos = actualizarPerfilRequestDto(req.body);
+    res.status(200).json(await service.actualizarPerfil(req.usuario.id, datos));
+  } catch (e) { responderError(res, e); }
+}
+async function cambiarPassword(req, res) {
+  try {
+    const { passwordActual, passwordNueva } = cambiarPasswordRequestDto(req.body);
+    await service.cambiarPassword(req.usuario.id, passwordActual, passwordNueva);
+    res.status(204).send();
+  } catch (e) { responderError(res, e); }
+}
+
+module.exports = { listar, obtener, actualizar, eliminar, crear, activar, obtenerPerfil, actualizarPerfil, cambiarPassword };
