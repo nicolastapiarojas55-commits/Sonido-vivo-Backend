@@ -268,3 +268,11 @@ FROM (VALUES
 JOIN marca m ON m.nombre = v.marca
 JOIN modelo mo ON mo.marca_id = m.id AND mo.nombre = v.modelo
 ON CONFLICT (codigo) DO NOTHING;
+
+INSERT INTO punto_retiro (nombre, direccion, latitud, longitud, horario, telefono, es_tienda)
+SELECT * FROM (VALUES
+  ('Sonido Vivo - Tienda', 'Av. Valparaíso 1234, Viña del Mar (dirección referencial)', -33.0245, -71.5518, 'Lun a Sáb 10:00 a 19:00', '+56912345678', TRUE),
+  ('Punto de retiro Reñaca', 'Av. Borgoño 14500, Reñaca, Viña del Mar (dirección referencial)', -32.9610, -71.5490, 'Lun a Vie 10:00 a 18:00', NULL, FALSE),
+  ('Punto de retiro Valparaíso', 'Plaza Sotomayor, Valparaíso (dirección referencial)', -33.0393, -71.6273, 'Lun a Vie 11:00 a 18:00', NULL, FALSE)
+) AS v(nombre, direccion, latitud, longitud, horario, telefono, es_tienda)
+WHERE NOT EXISTS (SELECT 1 FROM punto_retiro);

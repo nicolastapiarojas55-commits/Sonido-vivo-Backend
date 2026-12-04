@@ -87,3 +87,15 @@ CREATE TABLE IF NOT EXISTS detalle_pedido (
 ALTER TABLE usuario DROP CONSTRAINT IF EXISTS usuario_tipo_check;
 ALTER TABLE usuario ADD CONSTRAINT usuario_tipo_check
   CHECK (tipo IN ('Administrador','Encargado','Vendedor','Cliente'));
+
+CREATE TABLE IF NOT EXISTS punto_retiro (
+  id        SERIAL PRIMARY KEY,
+  nombre    VARCHAR(100) NOT NULL,
+  direccion VARCHAR(200) NOT NULL,
+  latitud   DOUBLE PRECISION NOT NULL,
+  longitud  DOUBLE PRECISION NOT NULL,
+  horario   VARCHAR(150),
+  telefono  VARCHAR(20),
+  es_tienda BOOLEAN NOT NULL DEFAULT FALSE,
+  activo    BOOLEAN NOT NULL DEFAULT TRUE
+);
