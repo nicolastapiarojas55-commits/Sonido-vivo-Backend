@@ -1,3 +1,5 @@
+SET client_encoding TO 'UTF8';
+
 CREATE TABLE IF NOT EXISTS usuario (
     id SERIAL PRIMARY KEY,
     run VARCHAR(9) NOT NULL UNIQUE,
@@ -75,6 +77,18 @@ CREATE TABLE IF NOT EXISTS pedido (
   CHECK (tipo_entrega <> 'Despacho a domicilio' OR direccion IS NOT NULL)
 );
 
+ALTER TABLE pedido DROP CONSTRAINT IF EXISTS pedido_estado_check;
+ALTER TABLE pedido DROP CONSTRAINT IF EXISTS pedido_state_check;
+
+-- Limpia filas antiguas con tildes rotas o estados viejos
+UPDATE pedido SET estado = 'Despachado' WHERE estado = 'Despacho';
+UPDATE pedido SET estado = 'En preparación'
+  WHERE estado NOT IN ('En preparación', 'Despachado', 'Entregado', 'Cancelado');
+
+ALTER TABLE pedido ALTER COLUMN estado SET DEFAULT 'En preparación';
+ALTER TABLE pedido ADD CONSTRAINT pedido_estado_check
+  CHECK (estado IN ('En preparación', 'Despachado', 'Entregado', 'Cancelado'));
+  
 CREATE TABLE IF NOT EXISTS detalle_pedido (
   id SERIAL PRIMARY KEY,
   pedido_id INT NOT NULL REFERENCES pedido(id) ON DELETE CASCADE,

@@ -1,3 +1,4 @@
+SET client_encoding TO 'UTF8';
 INSERT INTO usuario (run, nombre, apellidos, email, password, tipo)
 VALUES (
     '111111111',
@@ -32,6 +33,8 @@ INSERT INTO region (nombre) VALUES
   ('Magallanes')
 ON CONFLICT (nombre) DO NOTHING;
 
+DELETE FROM region WHERE nombre LIKE '%├%';
+
 INSERT INTO comuna (region_id, nombre)
 SELECT r.id, v.comuna
 FROM (VALUES
@@ -64,7 +67,7 @@ FROM (VALUES
   ('Valparaíso', 'Quilpué'),
   ('Valparaíso', 'Villa Alemana'),
   ('Valparaíso', 'San Antonio'),
-  ('Valparaíso', 'Los Andes, '),
+  ('Valparaíso', 'Los Andes'),
   ('Región Metropolitana', 'Santiago'),
   ('Región Metropolitana', 'La Pintana'),
   ('Región Metropolitana', 'El Bosque'),
@@ -267,7 +270,37 @@ FROM (VALUES
 ) AS v(codigo, categoria, nombre, descripcion, precio, stock, marca, modelo)
 JOIN marca m ON m.nombre = v.marca
 JOIN modelo mo ON mo.marca_id = m.id AND mo.nombre = v.modelo
-ON CONFLICT (codigo) DO NOTHING;
+ON CONFLICT (codigo) DO UPDATE SET
+  categoria = EXCLUDED.categoria,
+  nombre = EXCLUDED.nombre,
+  descripcion = EXCLUDED.descripcion,
+  marca_id = EXCLUDED.marca_id,
+  modelo_id = EXCLUDED.modelo_id;
+
+
+
+
+--resolviendo temitas locales de windows opsops
+UPDATE comuna c
+SET region_id = limpia.id
+FROM region rota
+JOIN region limpia ON limpia.nombre = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+  rota.nombre, 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã­', 'í'), 'Ã³', 'ó'), 'Ãº', 'ú'), 'Ã±', 'ñ'), 'Ã‘', 'Ñ')
+WHERE c.region_id = rota.id
+  AND rota.nombre LIKE '%Ã%';
+
+DELETE FROM region WHERE nombre LIKE '%Ã%';
+
+UPDATE comuna
+SET nombre = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+  nombre, 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã­', 'í'), 'Ã³', 'ó'), 'Ãº', 'ú'), 'Ã±', 'ñ'), 'Ã‘', 'Ñ')
+WHERE nombre LIKE '%Ã%';
+
+DELETE FROM comuna c1
+USING comuna c2
+WHERE c1.id > c2.id
+  AND c1.region_id = c2.region_id
+  AND c1.nombre = c2.nombre;
 
 INSERT INTO punto_retiro (nombre, direccion, latitud, longitud, horario, telefono, es_tienda)
 SELECT * FROM (VALUES
