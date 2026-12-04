@@ -1,4 +1,4 @@
-const pool = require('../Database/db'); 
+const pool = require('../Database/db');
 const error = (status, mensaje) => Object.assign(new Error(mensaje), { status });
 
 const BASE = `
@@ -66,9 +66,59 @@ async function buscarPorId(id) {
   return r.rows[0] || null;
 }
 
-async function actualizarEstado(id, estado) {
-  const r = await pool.query('UPDATE pedido SET estado = $1 WHERE id = $2', [estado, id]);
-  return r.rowCount > 0;
+async function actualizarEstado(id, nuevoEstado) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const ped = await client.query(
+      'SELECT estado FROM pedido WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+
+    if (ped.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    if (ped.rows[0].estado === 'Cancelado' && nuevoEstado === 'Cancelado') {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    if (nuevoEstado === 'Cancelado' && ped.rows[0].estado !== 'En preparación') {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    if (nuevoEstado === 'Cancelado') {
+      const detalles = await client.query(
+        'SELECT producto_id, cantidad FROM detalle_pedido WHERE pedido_id = $1',
+        [id]
+      );
+
+      for (const item of detalles.rows) {
+        await client.query(
+          'UPDATE producto SET stock = stock + $1 WHERE id = $2',
+          [item.cantidad, item.producto_id]
+        );
+      }
+    }
+
+    // 3. Actualizar el estado del pedido
+    const res = await client.query(
+      'UPDATE pedido SET estado = $1 WHERE id = $2 RETURNING id',
+      [nuevoEstado, id]
+    );
+
+    await client.query('COMMIT');
+    return res.rowCount > 0;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 module.exports = { crear, listar, buscarPorId, actualizarEstado };

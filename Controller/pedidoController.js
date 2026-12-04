@@ -22,7 +22,7 @@ async function obtener(req, res) {
 }
 
 async function cambiarEstado(req, res) {
-  try { res.json(await service.cambiarEstado(Number(req.params.id), req.body.estado)); }
+  try { res.json(await service.cambiarEstado(Number(req.params.id), req.body.estado, req.usuario)); }
   catch (e) { responderError(res, e); }
 }
 

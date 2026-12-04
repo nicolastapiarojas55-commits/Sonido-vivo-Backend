@@ -1,29 +1,8 @@
 const repo = require('../Repository/pedidoRepository');
+const { ESTADOS, TRANSICIONES } = require('../constants/pedido.constants');
+const { validarYAgrupar } = require('../Utils/validadores');
 
-const ESTADOS = ['En preparación', 'Despachado', 'Entregado'];
-const ENTREGAS = ['Despacho a domicilio', 'Retiro en tienda'];
 const error = (status, mensaje) => Object.assign(new Error(mensaje), { status });
-
-function validarYAgrupar(body) {
-  const { tipoEntrega, direccion, items } = body || {};
-  if (!ENTREGAS.includes(tipoEntrega)) throw error(400, 'Forma de entrega inválida');
-  const despacho = tipoEntrega === ENTREGAS[0];
-  if (despacho && (typeof direccion !== 'string' || !direccion.trim() || direccion.length > 100))
-    throw error(400, 'La dirección de despacho es obligatoria (máximo 100 caracteres)');
-  if (!Array.isArray(items) || items.length === 0) throw error(400, 'El pedido debe tener al menos un producto');
-
-  const porCodigo = new Map();
-  for (const it of items) {
-    if (!it || typeof it.codigo !== 'string' || !Number.isInteger(it.cantidad) || it.cantidad < 1)
-      throw error(400, 'Cada producto necesita codigo y cantidad entera mayor a 0');
-    porCodigo.set(it.codigo, (porCodigo.get(it.codigo) || 0) + it.cantidad);
-  }
-  return {
-    tipoEntrega,
-    direccion: despacho ? direccion.trim() : null,
-    items: [...porCodigo].map(([codigo, cantidad]) => ({ codigo, cantidad }))
-  };
-}
 
 async function crear(usuario, body) {
   const datos = validarYAgrupar(body);
@@ -43,9 +22,24 @@ async function obtener(id, usuario) {
   return pedido;
 }
 
-async function cambiarEstado(id, estado) {
-  if (!ESTADOS.includes(estado)) throw error(400, 'Estado inválido');
-  if (!(await repo.actualizarEstado(id, estado))) throw error(404, 'Pedido no encontrado');
+async function cambiarEstado(id, nuevoEstado, usuario) {
+  if (!ESTADOS.includes(nuevoEstado)) throw error(400, 'Estado inválido');
+
+  const pedido = await repo.buscarPorId(id);
+  if (!pedido) throw error(404, 'Pedido no encontrado');
+
+  const rolesPermitidos = TRANSICIONES[pedido.estado]?.[nuevoEstado];
+  if (!rolesPermitidos) throw error(409, `No se puede pasar de "${pedido.estado}" a "${nuevoEstado}"`);
+
+  if (!rolesPermitidos.includes(usuario.tipo)) throw error(403, `El rol "${usuario.tipo}" no tiene permiso para realizar este cambio`);
+
+  if (nuevoEstado === 'Cancelado' && pedido.usuarioId !== usuario.id) {
+    throw error(403, 'Solo el dueño del pedido puede cancelarlo');
+  }
+
+  const actualizado = await repo.actualizarEstado(id, nuevoEstado);
+  if (!actualizado) throw error(409, 'No se pudo actualizar el estado del pedido');
+
   return await repo.buscarPorId(id);
 }
 
