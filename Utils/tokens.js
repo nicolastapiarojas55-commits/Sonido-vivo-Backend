@@ -34,58 +34,38 @@ const OPCIONES_COOKIE_REFRESH = {
     maxAge: TTL_REFRESH_MS
 };
 
-async function firmarAccessToken(usuario) {
+async function firmarToken(payload, expiracion, nombreClave, subject) {
     const { SignJWT } = await josePromise;
-    return new SignJWT({
-        tipo: usuario.tipo,
-        correo: usuario.email ?? usuario.correo
-    })
+    return new SignJWT(payload)
         .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
-        .setSubject(String(usuario.id))
+        .setSubject(String(subject))
         .setIssuer(ISSUER)
         .setAudience(AUDIENCE)
         .setIssuedAt()
-        .setExpirationTime('15m')
-        .sign(obtenerClave('JWT_ACCESS_SECRET'));
+        .setExpirationTime(expiracion)
+        .sign(obtenerClave(nombreClave));
 }
 
-async function firmarRefreshToken(usuarioId, jti) {
-    const { SignJWT } = await josePromise;
-    return new SignJWT({ jti })
-        .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
-        .setSubject(String(usuarioId))
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('7d')
-        .sign(obtenerClave('JWT_REFRESH_SECRET'));
-}
-
-async function verificarAccessToken(token) {
+async function verificarTokenJwt(token, nombreClave) {
     const { jwtVerify } = await josePromise;
-    const { payload } = await jwtVerify(token, obtenerClave('JWT_ACCESS_SECRET'), {
+    const { payload } = await jwtVerify(token, obtenerClave(nombreClave), {
         issuer: ISSUER,
         audience: AUDIENCE,
-        algorithms: ['HS256']
+        algorithms: ['HS256'],
     });
     return payload;
 }
 
-async function verificarRefreshToken(token) {
-    const { jwtVerify } = await josePromise;
-    const { payload } = await jwtVerify(token, obtenerClave('JWT_REFRESH_SECRET'), {
-        issuer: ISSUER,
-        audience: AUDIENCE,
-        algorithms: ['HS256']
-    });
-    return payload;
-}
+const verificarAccessToken = (token) => verificarTokenJwt
+(token, 'JWT_ACCESS_SECRET');
+const verificarRefreshToken = (token) => verificarTokenJwt
+(token, 'JWT_REFRESH_SECRET'); 
 
 async function emitirSesion(res, usuario) {
     const jti = crypto.randomUUID();
     const [accessToken, refreshToken] = await Promise.all([
-        firmarAccessToken(usuario),
-        firmarRefreshToken(usuario.id, jti)
+        firmarToken({ tipo: usuario.tipo }, "15m", "JWT_ACCESS_SECRET", usuario.id),
+        firmarToken({ jti }, '7d', 'JWT_REFRESH_SECRET', usuario.id),
     ]);
 
     await redisClient.set(`refresh:${usuario.id}:${jti}`, '1', {

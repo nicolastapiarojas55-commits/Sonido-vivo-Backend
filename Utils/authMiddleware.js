@@ -8,14 +8,11 @@ async function verificarToken(req, res, next) {
 
   try {
     const payload = await verificarAccessToken(token);
-    const idNormalizado = Number.isNaN(Number(payload.sub))
-      ? payload.sub
-      : Number(payload.sub);
+    const idNumerico = Number(payload.sub);
 
     req.usuario = {
-      id: idNormalizado,
+      id: Number.idNan(idNumerico) ? payload.sub : idNumerico,
       tipo: payload.tipo,
-      correo: payload.correo
     };
     next();
   } catch {

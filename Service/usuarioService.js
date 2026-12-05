@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const repo = require('../Repository/usuarioRepository');
+const { revocarTodasLasSesionesUsuario } = require('../Utils/tokens');
 const error = (status, mensaje) => ({ status, mensaje });
 
 
@@ -39,8 +40,8 @@ async function actualizar(id, datos, solicitante) {
   if (datos.email && datos.email !== actual.email && await repo.buscarPorEmail(datos.email)) {
     throw error(409, 'El correo ya está registrado');
   }
-  
-try {
+
+  try {
     return await repo.actualizar(id, {
       nombre: datos.nombre ?? actual.nombre,
       apellidos: datos.apellidos ?? actual.apellidos,
@@ -59,6 +60,8 @@ async function eliminar(id, solicitante) {
   if (String(solicitante.id) === String(id))
     throw error(409, 'No puedes desactivar tu propia cuenta');
   if (!(await repo.desactivar(id))) throw error(404, 'Usuario no encontrado');
+  await revocarTodasLasSesionesUsuario(req.params.id);
+
 }
 
 async function crearUsuario(entrada, tipo) {
@@ -113,6 +116,8 @@ async function cambiarPassword(id, passwordActual, passwordNueva) {
   if (passwordActual === passwordNueva)
     throw error(400, 'La nueva contraseña debe ser distinta de la actual');
   await repo.actualizarPassword(id, await bcrypt.hash(passwordNueva, 10));
+  await revocarTodasLasSesionesUsuario(req.params.id);
+
 }
 
 module.exports = { listar, obtener, actualizar, eliminar, crear, activar, obtenerPerfil, actualizarPerfil, cambiarPassword, crearUsuario };
