@@ -1,5 +1,6 @@
 const service = require('../Service/usuarioService');
 const { crearUsuarioRequestDto, actualizarRequestDto, actualizarPerfilRequestDto, cambiarPasswordRequestDto } = require('../Dto/usuario.dto');
+const { revocarTodasLasSesionesUsuario } = require('../Utils/tokens');
 
 
 async function listar(req, res) {
@@ -30,7 +31,11 @@ async function actualizar(req, res) {
 }
 
 async function eliminar(req, res) {
-  try { await service.eliminar(req.params.id, req.usuario); res.status(204).send(); }
+  try { 
+    await service.eliminar(req.params.id, req.usuario); 
+    await revocarTodasLasSesionesUsuario(req.params.id);
+    res.status(204).send(); 
+  }
   catch (e) { responderError(res, e); }
 }
 
@@ -60,6 +65,7 @@ async function cambiarPassword(req, res) {
   try {
     const { passwordActual, passwordNueva } = cambiarPasswordRequestDto(req.body);
     await service.cambiarPassword(req.usuario.id, passwordActual, passwordNueva);
+    revocarTodasLasSesionesUsuario(req.usuario.id)
     res.status(204).send();
   } catch (e) { responderError(res, e); }
 }

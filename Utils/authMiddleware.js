@@ -1,45 +1,25 @@
-const { jwtVerify } = require('jose');
-const { estaTokenRevocado } = require('./tokenBlacklist');
-const usuarioRepo = require('../Repository/usuarioRepository');
-
-const secret = new TextEncoder().encode(process.env.JWT_SECRET);
+const { verificarAccessToken } = require('./tokens');
 
 async function verificarToken(req, res, next) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ mensaje: 'Token no proporcionado' });
-  }
-
-  const token = authHeader.split(' ')[1];
-  
-  if (estaTokenRevocado(token)) {
-    return res.status(401).json({ mensaje: 'Sesión cerrada' });
-  }
-
-  let payload;
-  try {
-    const resultado = await jwtVerify(token, secret);
-    payload = resultado.payload;
-  } catch (err) {
-    console.error('Error verificando JWT:', err.message);
-    return res.status(401).json({ mensaje: 'Token inválido o expirado' });
+  const token = req.cookies?.access_token;
+  if (!token) {
+    return res.status(401).json({ error: 'Sesión no iniciada o token expirado' });
   }
 
   try {
-    const usuario = await usuarioRepo.buscarPorId(payload.id);
-    if (!usuario || !usuario.activo) {
-      return res.status(401).json({ mensaje: 'Usuario inactivo o no encontrado' });
-    }
+    const payload = await verificarAccessToken(token);
+    const idNormalizado = Number.isNaN(Number(payload.sub))
+      ? payload.sub
+      : Number(payload.sub);
 
     req.usuario = {
-      id: usuario.id,
-      email: payload.email,
-      tipo: usuario.tipo,
+      id: idNormalizado,
+      tipo: payload.tipo,
+      correo: payload.correo
     };
-
-    return next();
-  } catch (err) {
-    return next(err);
+    next();
+  } catch {
+    return res.status(401).json({ error: 'Token inválido o expirado' });
   }
 }
 

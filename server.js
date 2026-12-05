@@ -12,9 +12,12 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerDoc = require('./Docs/swagger');
 const reporteRoutes = require('./Routes/reporteRoutes');
 const puntoRetiroRoutes = require('./Routes/puntoRetiroRoutes');
+const { conectarRedis } = require('./config/redis');
+const cookieParser = require('cookie-parser');
 const app = express();
+app.set('trust proxy', 1);
 
-const origenes = (process.env.CORS_ORIGINS || 'http://localhost:5173')
+const origenes = (process.env.FRONTEND_URL || 'http://localhost:5173')
     .split(',')
     .map((origen) => origen.trim())
     .filter(Boolean);
@@ -24,6 +27,8 @@ app.use(cors({
     credentials: true
 }));
 app.use(express.json());
+
+app.use(cookieParser());
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/usuarios', usuarioRoutes);
@@ -35,13 +40,17 @@ app.use('/api/v1/reportes', reporteRoutes);
 app.use('/api/v1/puntos-retiro', puntoRetiroRoutes);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDoc));
 app.use((req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
+app.use((err, req, res, next) => {
+    const status = err.status || 500;
+    res.status(status).json({ error: err.message || 'Error interno del servidor' });
+});
 
 const PORT = process.env.PORT || 3000;
 
 async function arrancarServidor() {
     try {
         await inicializarBaseDeDatos();
-
+        await conectarRedis()
         app.listen(PORT, '0.0.0.0', () => {
             console.log(`
     ılılı   ııl ılıllll  ıılılllı  lılılllıılı     lıllllıı     lıllı
