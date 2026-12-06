@@ -1,6 +1,12 @@
 const bcrypt = require('bcryptjs');
 const repo = require('../Repository/usuarioRepository');
+const { redisClient } = require('../config/redis');
 const { crearUsuario } = require('./usuarioService');
+const {
+  verificarRefreshToken,
+  emitirSesion,
+  revocarTodasLasSesionesUsuario,
+} = require('../Utils/tokens');
 
 const error = (status, mensaje) => ({ status, mensaje });
 
@@ -12,8 +18,8 @@ async function registrar(datos) {
       id: usuarioCreado.id,
       nombre: usuarioCreado.nombre,
       email: usuarioCreado.email,
-      tipo: usuarioCreado.tipo
-    }
+      tipo: usuarioCreado.tipo,
+    },
   };
 }
 
@@ -34,9 +40,52 @@ async function login(datos) {
       id: usuario.id,
       nombre: usuario.nombre,
       email: usuario.email,
-      tipo: usuario.tipo
-    }
+      tipo: usuario.tipo,
+    },
   };
 }
 
-module.exports = { registrar, login };
+async function refrescarSesion(refreshToken, res) {
+  if (!refreshToken) {
+    throw error(401, 'Refresh token no proporcionado');
+  }
+
+  let payload;
+  try {
+    payload = await verificarRefreshToken(refreshToken);
+  } catch {
+    throw error(401, 'Refresh token inválido o expirado');
+  }
+
+  const claveRedis = `refresh:${payload.sub}:${payload.jti}`;
+  const existe = await redisClient.get(claveRedis);
+
+  if (!existe) {
+    await revocarTodasLasSesionesUsuario(payload.sub);
+    throw error(401, 'Sesión revocada o token reutilizado');
+  }
+
+  await redisClient.del(claveRedis);
+
+  const usuario = await repo.buscarPorId(payload.sub);
+  if (!usuario || !usuario.activo) {
+    throw error(401, 'Usuario inactivo o no encontrado');
+  }
+
+  await emitirSesion(res, usuario);
+}
+
+async function obtenerUsuarioActual(usuarioId) {
+  const usuario = await repo.buscarPorId(usuarioId);
+  if (!usuario || !usuario.activo) {
+    throw error(401, 'Usuario inactivo o no encontrado');
+  }
+  return usuario;
+}
+
+module.exports = {
+  registrar,
+  login,
+  refrescarSesion,
+  obtenerUsuarioActual,
+};

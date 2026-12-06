@@ -11,7 +11,7 @@ async function verificarToken(req, res, next) {
     const idNumerico = Number(payload.sub);
 
     req.usuario = {
-      id: Number.idNan(idNumerico) ? payload.sub : idNumerico,
+      id: Number.isNaN(idNumerico) ? payload.sub : idNumerico,
       tipo: payload.tipo,
     };
     next();
@@ -30,5 +30,3 @@ function soloRol(...rolesPermitidos) {
 }
 
 module.exports = { verificarToken, soloRol };
-
-

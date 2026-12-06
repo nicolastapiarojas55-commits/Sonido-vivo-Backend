@@ -70,7 +70,6 @@ Sonido-vivo-Backend/
 ├── Utils/
 │   ├── authMiddleware.js
 │   ├── jwt.js
-│   ├── tokenBlacklist.js
 │   └── validadores.js
 ├── .gitignore
 ├── env.example

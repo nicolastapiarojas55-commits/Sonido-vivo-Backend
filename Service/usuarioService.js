@@ -3,8 +3,6 @@ const repo = require('../Repository/usuarioRepository');
 const { revocarTodasLasSesionesUsuario } = require('../Utils/tokens');
 const error = (status, mensaje) => ({ status, mensaje });
 
-
-
 async function listar() {
   return await repo.listar();
 }
@@ -12,7 +10,6 @@ async function listar() {
 function validarId(id) {
   if (!Number.isInteger(Number(id))) throw error(400, 'Id inválido');
 }
-
 
 function validarAcceso(id, solicitante) {
   if (solicitante.tipo !== 'Administrador' && String(solicitante.id) !== String(id)) {
@@ -47,7 +44,7 @@ async function actualizar(id, datos, solicitante) {
       apellidos: datos.apellidos ?? actual.apellidos,
       email: datos.email ?? actual.email,
       fechaNacimiento: datos.fechaNacimiento ?? actual.fecha_nacimiento,
-      tipo: datos.tipo ?? actual.tipo
+      tipo: datos.tipo ?? actual.tipo,
     });
   } catch (e) {
     if (e.code === '23505') throw error(409, 'El correo ya está registrado');
@@ -57,11 +54,11 @@ async function actualizar(id, datos, solicitante) {
 
 async function eliminar(id, solicitante) {
   validarId(id);
-  if (String(solicitante.id) === String(id))
+  if (String(solicitante.id) === String(id)) {
     throw error(409, 'No puedes desactivar tu propia cuenta');
+  }
   if (!(await repo.desactivar(id))) throw error(404, 'Usuario no encontrado');
-  await revocarTodasLasSesionesUsuario(req.params.id);
-
+  await revocarTodasLasSesionesUsuario(id);
 }
 
 async function crearUsuario(entrada, tipo) {
@@ -76,6 +73,7 @@ async function crearUsuario(entrada, tipo) {
     throw e;
   }
 }
+
 async function activar(id) {
   const usuario = await repo.buscarPorId(id);
   if (!usuario) throw error(404, 'Usuario no encontrado');
@@ -111,13 +109,25 @@ async function actualizarPerfil(id, datos) {
 async function cambiarPassword(id, passwordActual, passwordNueva) {
   const hash = await repo.obtenerHash(id);
   if (!hash) throw error(404, 'Usuario no encontrado');
-  if (!(await bcrypt.compare(passwordActual, hash)))
-    throw error(400, 'La contraseña actual no es correcta'); // 400, no 401
-  if (passwordActual === passwordNueva)
+  if (!(await bcrypt.compare(passwordActual, hash))) {
+    throw error(400, 'La contraseña actual no es correcta');
+  }
+  if (passwordActual === passwordNueva) {
     throw error(400, 'La nueva contraseña debe ser distinta de la actual');
+  }
   await repo.actualizarPassword(id, await bcrypt.hash(passwordNueva, 10));
-  await revocarTodasLasSesionesUsuario(req.params.id);
-
+  await revocarTodasLasSesionesUsuario(id);
 }
 
-module.exports = { listar, obtener, actualizar, eliminar, crear, activar, obtenerPerfil, actualizarPerfil, cambiarPassword, crearUsuario };
+module.exports = {
+  listar,
+  obtener,
+  actualizar,
+  eliminar,
+  crear,
+  activar,
+  obtenerPerfil,
+  actualizarPerfil,
+  cambiarPassword,
+  crearUsuario,
+};
