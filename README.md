@@ -11,12 +11,19 @@ Jelico
 - Felix Rojas (fn.rojas@duocuc.cl)
 - Corina Urrutia (cor.urrutia@duocuc.cl)
 
+Responsabilidades: 
+- Felix: esquema de tablas, estructura de capas, lógica y endpoints del crud para usuarios.
+- Corina: login y listar usuarios, autenticación y sesiones, archivos de inicialización, configuración de CORS y despliegue/integración de seguridad con Cookies HttpOnly y Redis.
+- Jean: registro de usuario, conexión frontend-backend.
+
 ## Caso
-Tienda Sonido Vivo, una tienda de instrumentos musicales, equipos de sonido y accesorios en Viña del Mar. Este backend es una API REST con PostgreSQL, JWT y roles, que reemplaza el localStorage del frontend. Por ahora cubre usuarios y autenticación.
+Tienda Sonido Vivo, una tienda de instrumentos musicales, equipos de sonido y accesorios en Viña del Mar. Este backend expone una API REST en Node.js y Express respaldada por PostgreSQL (Amazon RDS) y Redis para  la gestión completa de autenticación, perfil de usuario, catálogo, inventario, pedidos, ubicaciones/puntos de retiro y reportes ejecutivo.
 
 ## Estructura del proyecto
 ```text
 Sonido-vivo-Backend/
+├── config/
+│   └── redis.js
 ├── constants/
 │   ├── pedido.constants.js
 │   └── usuario.constants.js
@@ -69,7 +76,7 @@ Sonido-vivo-Backend/
 │   └── usuarioService.js
 ├── Utils/
 │   ├── authMiddleware.js
-│   ├── jwt.js
+│   ├── tokens.js
 │   └── validadores.js
 ├── .gitignore
 ├── env.example
@@ -78,12 +85,8 @@ Sonido-vivo-Backend/
 ├── README.md
 └── server.js
 ```
-Flujo: Ruta → Controller (responde con el estado HTTP) → Service (reglas del negocio) → Repository (SQL) → PostgreSQL/ Redis. El Model define el usuario que se devuelve, sin contraseña.
-
-Responsabilidades: 
-- Felix: esquema de tablas, estructura de capas, lógica y endpoints del crud para usuarios.
-- Corina: login y listar usuarios, autenticación y sesiones, archivos de inicialización, configuración de CORS y despliegue/integración de seguridad con Cookies HttpOnly y Redis.
-- Jean: registro de usuario, conexión frontend-backend.
+**Flujo de arquitectura:**
+`Ruta → Controller (estado HTTP y cookies) → Service (reglas de negocio) → Repository (SQL) → PostgreSQL / Redis`
 
 ## Tecnologías y sus versiones
 - **Node.js + Express** -> 22 + ^5.3.0
@@ -94,40 +97,42 @@ Responsabilidades:
 ## Base de datos
 Diagrama entidad-relación: <img width="4245" height="1980" alt="DIAGRAMA ENTIDAD RELACION BACKEND TIENDA PRODUCTOS(1)" src="https://github.com/user-attachments/assets/f5dc083b-dbce-41aa-9246-5baec2f2b574" />
 
-
-
 Tablas implementadas: `usuario`, `cliente`, `admin`, `region`, `comuna`, `producto`, `categoria`, `pedido`, `detalle_pedido` y `punto_retiro`. `cliente` y `admin` se relacionan 1 a 1 con `usuario`. `run` y `email` son únicos y `tipo` solo admite `Administrador`, `Vendedor` o `Cliente`. Eliminar un usuario lo desactiva (`activo = false`) y revoca sus sesiones activas en Redis.
 
-`init.sql` y `seed.sql` se ejecutan al iniciar el servidor, sin duplicar datos. Los datos persisten en PostgreSQL al reiniciar. El seed crea un administrador de prueba.
+`init.sql` y `seed.sql` se ejecutan al iniciar el servidor, sin duplicar datos.
 
 ## API y Swagger
-Documentación: `http://[IP-EC2]:3000/api-docs`. (o `http://localhost:3000/api-docs` en local). Base: `/api/v1`.
+Documentación interactiva disponible (Swagger) en: `http://[IP-EC2]:3000/api-docs`. (o `http://localhost:3000/api-docs` en local). Prefijo base: `/api/v1`.
 
-
-| Ruta | Acceso |
-| --- | --- |
-| `POST /auth/registro` | Público |
-| `POST /auth/login` | Público |
-| `POST /auth/refresh` | Público (requiere cookie `refresh_token` válida en Redis) |
-| `POST /auth/logout` | Autenticado (limpia cookies y revoca `jti` en Redis) |
-| `GET /auth/me` | Autenticado (valida sesión activa al recargar la página) |
-| `GET /usuarios` | Administrador |
-| `GET, PUT /usuarios/:id` | El propio usuario o Administrador |
-| `DELETE /usuarios/:id` | Administrador (desactiva cuenta y revoca sesiones en Redis) |
-| `PATCH /usuarios/:id/activar` | Administrador |
+| Módulo | Ruta | Acceso |
+| --- | --- | --- |
+| Autenticación | `POST /auth/registro`, `POST /auth/login` | Público |
+| Autenticación | `POST /auth/refresh` | Público (cookie `refresh_token` válida en Redis) |
+| Autenticación | `GET /auth/me`, `POST /auth/logout` | Autenticado |
+| Perfil | `GET /usuarios/me`, `PUT /usuarios/me`, `PATCH /usuarios/me/password` | Usuario autenticado (datos propios) |
+| Usuarios | `GET /usuarios`, `POST /usuarios`, `DELETE /usuarios/:id`, `PATCH /usuarios/:id/activar` | Solo Administrador |
+| Usuarios | `GET /usuarios/:id`, `PUT /usuarios/:id` | El propio usuario o Administrador |
+| Productos | `GET /productos`, `GET /productos/:id` | Público |
+| Productos | `POST /productos`, `PUT /productos/:id`, `DELETE /productos/:id` | Solo Administrador |
+| Productos | `PATCH /productos/:id/stock` | Administrador o Vendedor |
+| Catálogo | `GET /catalogo/marcas`, `GET /catalogo/modelos`, `GET /catalogo/categorias` | Público |
+| Ubicaciones | `GET /ubicaciones/regiones`, `GET /ubicaciones/comunas`, `GET /puntos-retiro` | Público |
+| Pedidos | `GET /pedidos`, `GET /pedidos/:id` | Cliente (propios) / Admin y Vendedor (todos) |
+| Pedidos | `POST /pedidos` | Usuario autenticado (transacción SQL con descuento de stock) |
+| Pedidos | `PATCH /pedidos/:id/estado` | Administrador o Vendedor |
+| Reportes | `GET /reportes/ventas` | Solo Administrador |
+| Reportes | `GET /reportes/stock-critico`, `GET /reportes/categorias` | Administrador o Vendedor |
 
 ## Seguridad
-* **Contraseñas:** `bcryptjs` (costo 10). Es lento a propósito y usa una sal distinta por usuario, por eso es adecuado para contraseñas. Nunca se guardan en texto plano.
+* **Contraseñas:** `bcryptjs` (costo 10) antes de persistir en PostgreSQL.
 * **Cookies `HttpOnly` + Doble Token (`jose`):**
-* **Access Token (15 minutos):** Firmado con `HS256` (`JWT_ACCESS_SECRET`), enviado en cookie `HttpOnly` (`path: '/'`). Al no ser accesible desde JavaScript (`document.cookie`), mitiga ataques XSS.
-* **Refresh Token (7 días):** Firmado con `HS256` (`JWT_REFRESH_SECRET`), enviado en cookie `HttpOnly` restringida a `path: '/api/v1/auth'`.
-* Cada ruta protegida revisa firma, algoritmo, `issuer`, `audience` y expiración: responde `401` si falla o expiró, y `403` si el rol no alcanza.
+   * **Access Token (15 minutos):** Firmado con `HS256` (`JWT_ACCESS_SECRET`), enviado en cookie `HttpOnly` (`path: '/'`). Al no ser accesible desde JavaScript (`document.cookie`), mitiga ataques XSS.
+   * **Refresh Token (7 días):** Firmado con `HS256` (`JWT_REFRESH_SECRET`), enviado en cookie `HttpOnly` restringida a `path: '/api/v1/auth'`.
 
 * **Redis y Rotación de Sesiones:** Cada Refresh Token posee un identificador único (`jti`) guardado en Redis (`refresh:<usuarioId>:<jti>`) con expiración automática (TTL de 7 días). Al renovar el token se aplica rotación (se invalida el `jti` anterior y se emite uno nuevo); si un administrador desactiva a un usuario o este cierra sesión, su clave se elimina de Redis al instante.
 * **Datos ajenos:** Un usuario solo accede a su propia cuenta salvo que posea rol `Administrador`.
 
 Diagrama de secuencia del login: <img width="1428" height="838" alt="imagen" src="https://github.com/user-attachments/assets/ef0f41bb-7334-45b0-b857-a43d477a3f94" />
-
 
 ## Cómo ejecutar el proyecto (Paso a paso)
 
@@ -139,24 +144,15 @@ Diagrama de secuencia del login: <img width="1428" height="838" alt="imagen" src
 
 ### Paso 1: Instalar y levantar Redis (Obligatorio)
 
-El backend no podrá emitir ni validar sesiones si Redis está apagado. Algunas opciones son:
-
-* **Windows (Opción A — Docker Desktop):**
 ```bash
+# Opción Docker:
 docker run -d --name redis-sonido-vivo -p 6379:6379 redis:alpine
 
-```
-
-* **Linux (Ubuntu / Debian):**
-```bash
+# Opción Ubuntu / Debian:
 sudo apt update && sudo apt install redis-server -y
 sudo systemctl enable --now redis-server
 
-```
-
-Verifica que Redis responde ejecutando:
-
-```bash
+# Verificar:
 redis-cli ping
 # Debe responder: PONG
 
@@ -199,22 +195,12 @@ HTTPS=false
 
 ### Paso 3: Arrancar el servidor y conectar el Frontend
 
-1. Inicia el backend:
 ```bash
 npm start
-# O en modo desarrollo: npm run dev
+# O en modo desarrollo:
+npm run dev
 
 ```
-
-
-2. En el repositorio del **Frontend**, asegúrate de tener en su `.env`:
-```env
-VITE_API_URL=/api/v1
-
-```
-
-
-*(Debe ser ruta relativa `/api/v1` para que el proxy de Vite reenvíe las peticiones sin bloquear las cookies `HttpOnly`).*
 
 ### Solución rápida de errores comunes
 
@@ -229,22 +215,22 @@ VITE_API_URL=/api/v1
 
 ## Estado del trabajo
 
-| Operación | Estado |
+| Módulo / Operación | Estado |
 | --- | --- |
-| Tabla de usuarios (con hash) | Listo |
-| Inicio de sesión con JWT (Cookies `HttpOnly` + Redis) | Listo |
-| Registro | Listo |
-| Listar usuarios | Listo |
-| Modificar usuario | Listo |
-| Eliminar o desactivar usuario (con revocación en Redis) | Listo |
-| Catálogo y pedidos | Listo |
+| Autenticación con Cookies `HttpOnly` + Redis (`login`, `registro`, `refresh`, `me`, `logout`) | Listo |
+| Gestión de usuarios y roles (CRUD + activación/desactivación con revocación) | Listo |
+| Perfil de usuario propio (`/usuarios/me` y cambio de contraseña) | Listo |
+| Catálogo público (productos, marcas, modelos, categorías) | Listo |
+| Ubicaciones y puntos de retiro (regiones, comunas, coordenadas mapa) | Listo |
+| Pedidos con transacción SQL, validación y descuento automático de stock | Listo |
+| Reportes ejecutivos (ventas por período, stock crítico, resumen por categoría) | Listo |
 
 
 ## Pruebas
 **Herramientas utilizadas:**
-- **Swagger UI:** Accesible en la ruta `/api-docs`. Se utilizó como entorno principal para documentar el contrato de la API y ejecutar pruebas rápidas de los endpoints directamente desde el navegador.
-- **Postman:** Empleado para simular escenarios de error específicos, manipular los encabezados (Headers), verificar la validación de los tokens Bearer y capturar los tiempos de respuesta.
-- **Frontend (React con Axios):** Utilizado para probar el flujo de usuario real, validando la correcta configuración de las políticas CORS, el manejo de errores HTTP y la integración de variables de entorno.
+* **Swagger UI (`/api-docs`):** Documentación interactiva y ejecución de endpoints autenticados mediante cookie de sesión.
+* **Postman:** Validación de códigos de estado (`200`, `201`, `204`, `400`, `401`, `403`, `404`, `409`), reglas de negocio (stock insuficiente, correo/RUN duplicado) y expiración/rotación de tokens.
+* **Integración Frontend (React + Axios):** Verificación completa de flujos de usuario con `withCredentials: true` y CORS.
 
 **Casos de prueba principales validados:**
 1. **Validación de formato (DTOs):**
