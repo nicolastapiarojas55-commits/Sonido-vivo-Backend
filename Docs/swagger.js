@@ -2,23 +2,34 @@ const error = (descripcion) => ({
   description: descripcion,
   content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } }
 });
-const seguridad = [{ bearerAuth: [] }];
+
+const seguridad = [{ cookieAuth: [] }];
+
 const parametroId = {
-  name: 'id', in: 'path', required: true,
-  schema: { type: 'integer' }, example: 2
+  name: 'id',
+  in: 'path',
+  required: true,
+  schema: { type: 'integer' },
+  example: 2
 };
 
 module.exports = {
   openapi: '3.0.3',
   info: {
     title: 'API Sonido Vivo',
-    version: '1.0.0',
-    description: 'Autenticación, usuarios, productos, pedidos, catálogo, ubicaciones y reportes de la tienda Sonido Vivo.'
+    version: '2.0.0',
+    description:
+      'API REST de Tienda Sonido Vivo. Autenticación con cookies HttpOnly (Access + Refresh Token rotativo en Redis), usuarios, perfil, productos, catálogo, ubicaciones, puntos de retiro, pedidos y reportes.'
   },
   servers: [{ url: '/', description: 'Servidor actual' }],
   components: {
     securitySchemes: {
-      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }
+      cookieAuth: {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'access_token',
+        description: 'Cookie HttpOnly emitida automáticamente por POST /api/v1/auth/login o /registro'
+      }
     },
     schemas: {
       Error: {
@@ -38,8 +49,24 @@ module.exports = {
           activo: { type: 'boolean', example: true }
         }
       },
+      PerfilUsuario: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer', example: 2 },
+          run: { type: 'string', example: '12345678K' },
+          nombre: { type: 'string', example: 'Ana' },
+          apellidos: { type: 'string', example: 'Pérez' },
+          email: { type: 'string', example: 'ana@duoc.cl' },
+          tipo: { type: 'string', enum: ['Administrador', 'Vendedor', 'Cliente'] },
+          fecha_nacimiento: { type: 'string', format: 'date', nullable: true },
+          direccion: { type: 'string', nullable: true, example: 'Av. Libertad 123' },
+          telefono: { type: 'string', nullable: true, example: '912345678' },
+          comuna_id: { type: 'integer', nullable: true, example: 15 }
+        }
+      },
       Login: {
-        type: 'object', required: ['email', 'password'],
+        type: 'object',
+        required: ['email', 'password'],
         properties: {
           email: { type: 'string', example: 'admin@duoc.cl' },
           password: { type: 'string', example: '12345' }
@@ -53,7 +80,7 @@ module.exports = {
           nombre: { type: 'string', example: 'Ana' },
           apellidos: { type: 'string', example: 'Pérez' },
           email: { type: 'string', example: 'ana@duoc.cl' },
-          password: { type: 'string', example: 'Clave1234', description: '4 a 10 caracteres' },
+          password: { type: 'string', example: 'Clave1234', description: '4 a 64 caracteres' },
           fechaNacimiento: { type: 'string', format: 'date', example: '1999-05-20' },
           direccion: { type: 'string', example: 'Calle 1' },
           telefono: { type: 'string', example: '912345678' },
@@ -67,8 +94,32 @@ module.exports = {
           apellidos: { type: 'string' },
           email: { type: 'string', example: 'ana2@duoc.cl' },
           fechaNacimiento: { type: 'string', format: 'date' },
-          tipo: { type: 'string', enum: ['Administrador', 'Vendedor', 'Cliente'],
-                  description: 'Solo el Administrador puede cambiarlo' }
+          tipo: {
+            type: 'string',
+            enum: ['Administrador', 'Vendedor', 'Cliente'],
+            description: 'Solo el Administrador puede cambiarlo'
+          }
+        }
+      },
+      ActualizarPerfil: {
+        type: 'object',
+        required: ['nombre', 'apellidos', 'email'],
+        properties: {
+          nombre: { type: 'string', example: 'Ana María' },
+          apellidos: { type: 'string', example: 'Pérez' },
+          email: { type: 'string', example: 'ana@duoc.cl' },
+          fechaNacimiento: { type: 'string', format: 'date', nullable: true },
+          direccion: { type: 'string', nullable: true, example: 'Av. Libertad 123' },
+          telefono: { type: 'string', nullable: true, example: '912345678' },
+          comunaId: { type: 'integer', nullable: true, example: 15 }
+        }
+      },
+      CambiarPassword: {
+        type: 'object',
+        required: ['passwordActual', 'passwordNueva'],
+        properties: {
+          passwordActual: { type: 'string', example: 'Clave1234' },
+          passwordNueva: { type: 'string', example: 'NuevaClave567', description: '4 a 64 caracteres' }
         }
       },
       CrearUsuario: {
@@ -79,7 +130,7 @@ module.exports = {
           nombre: { type: 'string', example: 'Luis' },
           apellidos: { type: 'string', example: 'Soto' },
           email: { type: 'string', example: 'luis@duoc.cl' },
-          password: { type: 'string', example: 'Clave1234', description: '4 a 60 caracteres' },
+          password: { type: 'string', example: 'Clave1234', description: '4 a 64 caracteres' },
           tipo: { type: 'string', enum: ['Administrador', 'Vendedor', 'Cliente'] },
           fechaNacimiento: { type: 'string', format: 'date' }
         }
@@ -123,7 +174,9 @@ module.exports = {
         type: 'object',
         properties: {
           id: { type: 'integer', example: 1 },
+          numero: { type: 'string', example: 'PED-0001' },
           usuarioId: { type: 'integer', example: 2 },
+          clienteNombre: { type: 'string', example: 'Ana Pérez' },
           fecha: { type: 'string', format: 'date-time' },
           estado: { type: 'string', example: 'En preparación' },
           tipoEntrega: { type: 'string', enum: ['Despacho a domicilio', 'Retiro en tienda'] },
@@ -148,7 +201,11 @@ module.exports = {
         required: ['tipoEntrega', 'items'],
         properties: {
           tipoEntrega: { type: 'string', enum: ['Despacho a domicilio', 'Retiro en tienda'] },
-          direccion: { type: 'string', example: 'Calle 1', description: 'Obligatoria para despacho a domicilio (máximo 100 caracteres)' },
+          direccion: {
+            type: 'string',
+            example: 'Calle 1',
+            description: 'Obligatoria para despacho a domicilio (máximo 100 caracteres)'
+          },
           items: {
             type: 'array',
             minItems: 1,
@@ -186,14 +243,25 @@ module.exports = {
       },
       Region: {
         type: 'object',
-        properties: { id: { type: 'integer', example: 1 }, nombre: { type: 'string', example: 'Región Metropolitana' } }
+        properties: { id: { type: 'integer', example: 5 }, nombre: { type: 'string', example: 'Región de Valparaíso' } }
       },
       Comuna: {
         type: 'object',
         properties: {
+          id: { type: 'integer', example: 51 },
+          nombre: { type: 'string', example: 'Viña del Mar' },
+          region_id: { type: 'integer', example: 5 }
+        }
+      },
+      PuntoRetiro: {
+        type: 'object',
+        properties: {
           id: { type: 'integer', example: 1 },
-          nombre: { type: 'string', example: 'Santiago' },
-          region_id: { type: 'integer', example: 13 }
+          nombre: { type: 'string', example: 'Casa Matriz Viña del Mar' },
+          direccion: { type: 'string', example: 'Av. Valparaíso 540, Viña del Mar' },
+          latitud: { type: 'number', example: -33.0245 },
+          longitud: { type: 'number', example: -71.5518 },
+          horario: { type: 'string', example: 'Lunes a Sábado 10:00 - 19:00' }
         }
       }
     }
@@ -201,47 +269,120 @@ module.exports = {
   paths: {
     '/api/v1/auth/login': {
       post: {
-        tags: ['Autenticación'], summary: 'Iniciar sesión',
+        tags: ['Autenticación'],
+        summary: 'Iniciar sesión',
+        description: 'Valida credenciales y establece cookies HttpOnly (access_token de 15m y refresh_token de 7d registrado en Redis).',
         requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Login' } } } },
         responses: {
-          200: { description: 'Acceso correcto. Devuelve el JWT (vigencia de 2 horas).' },
+          200: {
+            description: 'Sesión iniciada. Devuelve datos seguros del usuario y fija cookies HttpOnly.',
+            content: { 'application/json': { schema: { type: 'object', properties: { usuario: { $ref: '#/components/schemas/Usuario' } } } } }
+          },
           400: error('Faltan credenciales'),
           401: error('Credenciales incorrectas')
         }
       }
     },
-    '/api/v1/auth/logout': {
-      post: {
-        tags: ['Autenticación'], summary: 'Cerrar sesión', security: seguridad,
-        responses: {
-          200: { description: 'Sesión cerrada correctamente' },
-          401: error('Token ausente, inválido o vencido')
-        }
-      }
-    },
     '/api/v1/auth/registro': {
       post: {
-        tags: ['Autenticación'], summary: 'Registrar un cliente (el rol lo asigna el servidor)',
+        tags: ['Autenticación'],
+        summary: 'Registrar un cliente (el rol Cliente lo asigna el servidor)',
         requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Registro' } } } },
         responses: {
-          201: { description: 'Usuario registrado' },
+          201: { description: 'Usuario registrado y cookies de sesión emitidas' },
           400: error('Datos inválidos o faltantes'),
           409: error('Correo o RUN ya registrado')
         }
       }
     },
+    '/api/v1/auth/refresh': {
+      post: {
+        tags: ['Autenticación'],
+        summary: 'Renovar sesión mediante rotación de Refresh Token',
+        description: 'Lee la cookie HttpOnly refresh_token, valida su jti en Redis, lo invalida y emite un nuevo par de cookies.',
+        responses: {
+          200: { description: 'Sesión renovada correctamente' },
+          401: error('Refresh token ausente, expirado o revocado')
+        }
+      }
+    },
+    '/api/v1/auth/me': {
+      get: {
+        tags: ['Autenticación'],
+        summary: 'Obtener el usuario autenticado actual',
+        security: seguridad,
+        responses: {
+          200: {
+            description: 'Datos del usuario con sesión vigente',
+            content: { 'application/json': { schema: { type: 'object', properties: { usuario: { $ref: '#/components/schemas/Usuario' } } } } }
+          },
+          401: error('Sesión no iniciada o token expirado')
+        }
+      }
+    },
+    '/api/v1/auth/logout': {
+      post: {
+        tags: ['Autenticación'],
+        summary: 'Cerrar sesión y revocar token en Redis',
+        responses: {
+          200: { description: 'Sesión cerrada y cookies eliminadas' }
+        }
+      }
+    },
+    '/api/v1/usuarios/me': {
+      get: {
+        tags: ['Perfil'],
+        summary: 'Consultar perfil completo del usuario autenticado',
+        security: seguridad,
+        responses: {
+          200: { description: 'Perfil del usuario', content: { 'application/json': { schema: { $ref: '#/components/schemas/PerfilUsuario' } } } },
+          401: error('No autenticado')
+        }
+      },
+      put: {
+        tags: ['Perfil'],
+        summary: 'Actualizar datos personales permitidos del perfil propio',
+        security: seguridad,
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ActualizarPerfil' } } } },
+        responses: {
+          200: { description: 'Perfil actualizado', content: { 'application/json': { schema: { $ref: '#/components/schemas/PerfilUsuario' } } } },
+          400: error('Datos inválidos'),
+          401: error('No autenticado'),
+          409: error('El correo ya está registrado')
+        }
+      }
+    },
+    '/api/v1/usuarios/me/password': {
+      patch: {
+        tags: ['Perfil'],
+        summary: 'Cambiar contraseña propia (revoca sesiones activas en Redis)',
+        security: seguridad,
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CambiarPassword' } } } },
+        responses: {
+          204: { description: 'Contraseña actualizada' },
+          400: error('La contraseña actual es incorrecta o la nueva es inválida'),
+          401: error('No autenticado')
+        }
+      }
+    },
     '/api/v1/usuarios': {
       get: {
-        tags: ['Usuarios'], summary: 'Listar usuarios (solo Administrador)', security: seguridad,
+        tags: ['Usuarios'],
+        summary: 'Listar usuarios (solo Administrador)',
+        security: seguridad,
         responses: {
-          200: { description: 'Lista de usuarios',
-                 content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Usuario' } } } } },
+          200: {
+            description: 'Lista de usuarios',
+            content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Usuario' } } } }
+          },
           401: error('Token ausente, inválido o vencido'),
           403: error('Rol insuficiente')
         }
       },
       post: {
-        tags: ['Usuarios'], summary: 'Crear un usuario con el rol elegido (solo Administrador)', security: seguridad,
+        tags: ['Usuarios'],
+        summary: 'Crear un usuario con el rol elegido (solo Administrador)',
+        security: seguridad,
         requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CrearUsuario' } } } },
         responses: {
           201: { description: 'Usuario creado', content: { 'application/json': { schema: { $ref: '#/components/schemas/Usuario' } } } },
@@ -254,8 +395,10 @@ module.exports = {
     },
     '/api/v1/usuarios/{id}': {
       get: {
-        tags: ['Usuarios'], summary: 'Ver un usuario (el propio, o cualquiera si es Administrador)',
-        security: seguridad, parameters: [parametroId],
+        tags: ['Usuarios'],
+        summary: 'Ver un usuario (el propio, o cualquiera si es Administrador)',
+        security: seguridad,
+        parameters: [parametroId],
         responses: {
           200: { description: 'Usuario', content: { 'application/json': { schema: { $ref: '#/components/schemas/Usuario' } } } },
           400: error('Id inválido'),
@@ -265,7 +408,10 @@ module.exports = {
         }
       },
       put: {
-        tags: ['Usuarios'], summary: 'Modificar un usuario', security: seguridad, parameters: [parametroId],
+        tags: ['Usuarios'],
+        summary: 'Modificar un usuario',
+        security: seguridad,
+        parameters: [parametroId],
         requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ActualizarUsuario' } } } },
         responses: {
           200: { description: 'Usuario actualizado' },
@@ -277,8 +423,10 @@ module.exports = {
         }
       },
       delete: {
-        tags: ['Usuarios'], summary: 'Desactivar un usuario (solo Administrador)',
-        security: seguridad, parameters: [parametroId],
+        tags: ['Usuarios'],
+        summary: 'Desactivar un usuario y revocar sus sesiones en Redis (solo Administrador)',
+        security: seguridad,
+        parameters: [parametroId],
         responses: {
           204: { description: 'Usuario desactivado' },
           401: error('Token ausente, inválido o vencido'),
@@ -290,8 +438,10 @@ module.exports = {
     },
     '/api/v1/usuarios/{id}/activar': {
       patch: {
-        tags: ['Usuarios'], summary: 'Reactivar un usuario desactivado (solo Administrador)',
-        security: seguridad, parameters: [parametroId],
+        tags: ['Usuarios'],
+        summary: 'Reactivar un usuario desactivado (solo Administrador)',
+        security: seguridad,
+        parameters: [parametroId],
         responses: {
           204: { description: 'Usuario activado' },
           401: error('Token ausente, inválido o vencido'),
@@ -303,7 +453,8 @@ module.exports = {
     },
     '/api/v1/productos': {
       get: {
-        tags: ['Productos'], summary: 'Listar productos',
+        tags: ['Productos'],
+        summary: 'Listar productos del catálogo',
         responses: {
           200: {
             description: 'Lista de productos',
@@ -312,7 +463,9 @@ module.exports = {
         }
       },
       post: {
-        tags: ['Productos'], summary: 'Crear un producto (solo Administrador)', security: seguridad,
+        tags: ['Productos'],
+        summary: 'Crear un producto (solo Administrador)',
+        security: seguridad,
         requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CrearProducto' } } } },
         responses: {
           201: { description: 'Producto creado', content: { 'application/json': { schema: { $ref: '#/components/schemas/Producto' } } } },
@@ -325,7 +478,9 @@ module.exports = {
     },
     '/api/v1/productos/{id}': {
       get: {
-        tags: ['Productos'], summary: 'Ver un producto', parameters: [parametroId],
+        tags: ['Productos'],
+        summary: 'Ver detalle de un producto',
+        parameters: [parametroId],
         responses: {
           200: { description: 'Producto', content: { 'application/json': { schema: { $ref: '#/components/schemas/Producto' } } } },
           400: error('Id inválido'),
@@ -333,7 +488,10 @@ module.exports = {
         }
       },
       put: {
-        tags: ['Productos'], summary: 'Actualizar un producto (solo Administrador)', security: seguridad, parameters: [parametroId],
+        tags: ['Productos'],
+        summary: 'Actualizar un producto (solo Administrador)',
+        security: seguridad,
+        parameters: [parametroId],
         requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CrearProducto' } } } },
         responses: {
           200: { description: 'Producto actualizado', content: { 'application/json': { schema: { $ref: '#/components/schemas/Producto' } } } },
@@ -345,7 +503,10 @@ module.exports = {
         }
       },
       delete: {
-        tags: ['Productos'], summary: 'Eliminar un producto (solo Administrador)', security: seguridad, parameters: [parametroId],
+        tags: ['Productos'],
+        summary: 'Eliminar un producto (solo Administrador)',
+        security: seguridad,
+        parameters: [parametroId],
         responses: {
           204: { description: 'Producto eliminado' },
           400: error('Id inválido'),
@@ -358,7 +519,10 @@ module.exports = {
     },
     '/api/v1/productos/{id}/stock': {
       patch: {
-        tags: ['Productos'], summary: 'Actualizar el stock (Administrador o Vendedor)', security: seguridad, parameters: [parametroId],
+        tags: ['Productos'],
+        summary: 'Actualizar el stock (Administrador o Vendedor)',
+        security: seguridad,
+        parameters: [parametroId],
         requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ActualizarStock' } } } },
         responses: {
           200: { description: 'Stock actualizado', content: { 'application/json': { schema: { $ref: '#/components/schemas/Producto' } } } },
@@ -371,7 +535,8 @@ module.exports = {
     },
     '/api/v1/catalogo/marcas': {
       get: {
-        tags: ['Catálogo'], summary: 'Listar marcas',
+        tags: ['Catálogo'],
+        summary: 'Listar marcas',
         responses: {
           200: { description: 'Lista de marcas', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Marca' } } } } }
         }
@@ -379,10 +544,9 @@ module.exports = {
     },
     '/api/v1/catalogo/modelos': {
       get: {
-        tags: ['Catálogo'], summary: 'Listar modelos',
-        parameters: [
-          { name: 'marcaId', in: 'query', required: false, schema: { type: 'integer' }, example: 1 }
-        ],
+        tags: ['Catálogo'],
+        summary: 'Listar modelos (filtrable por marcaId)',
+        parameters: [{ name: 'marcaId', in: 'query', required: false, schema: { type: 'integer' }, example: 1 }],
         responses: {
           200: { description: 'Lista de modelos', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Modelo' } } } } }
         }
@@ -390,7 +554,8 @@ module.exports = {
     },
     '/api/v1/catalogo/categorias': {
       get: {
-        tags: ['Catálogo'], summary: 'Listar categorías',
+        tags: ['Catálogo'],
+        summary: 'Listar categorías disponibles',
         responses: {
           200: { description: 'Lista de categorías', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Categoria' } } } } }
         }
@@ -398,7 +563,8 @@ module.exports = {
     },
     '/api/v1/ubicaciones/regiones': {
       get: {
-        tags: ['Ubicaciones'], summary: 'Listar regiones',
+        tags: ['Ubicaciones'],
+        summary: 'Listar regiones de Chile',
         responses: {
           200: { description: 'Lista de regiones', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Region' } } } } }
         }
@@ -406,25 +572,39 @@ module.exports = {
     },
     '/api/v1/ubicaciones/comunas': {
       get: {
-        tags: ['Ubicaciones'], summary: 'Listar comunas',
+        tags: ['Ubicaciones'],
+        summary: 'Listar comunas',
         responses: {
           200: { description: 'Lista de comunas', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Comuna' } } } } }
         }
       }
     },
+    '/api/v1/puntos-retiro': {
+      get: {
+        tags: ['Ubicaciones'],
+        summary: 'Listar tienda física y puntos de retiro para el mapa interactivo',
+        responses: {
+          200: { description: 'Lista de puntos de retiro', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/PuntoRetiro' } } } } }
+        }
+      }
+    },
     '/api/v1/pedidos': {
       get: {
-        tags: ['Pedidos'], summary: 'Listar pedidos (los clientes solo ven los propios)', security: seguridad,
+        tags: ['Pedidos'],
+        summary: 'Listar pedidos (Clientes ven los propios; Administrador y Vendedor ven todos)',
+        security: seguridad,
         responses: {
           200: { description: 'Lista de pedidos', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Pedido' } } } } },
           401: error('Token ausente, inválido o vencido')
         }
       },
       post: {
-        tags: ['Pedidos'], summary: 'Crear un pedido', security: seguridad,
+        tags: ['Pedidos'],
+        summary: 'Confirmar pedido y descontar stock en transacción SQL',
+        security: seguridad,
         requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CrearPedido' } } } },
         responses: {
-          201: { description: 'Pedido creado', content: { 'application/json': { schema: { $ref: '#/components/schemas/Pedido' } } } },
+          201: { description: 'Pedido creado con resumen de operación', content: { 'application/json': { schema: { $ref: '#/components/schemas/Pedido' } } } },
           400: error('Datos del pedido inválidos'),
           401: error('Token ausente, inválido o vencido'),
           404: error('Producto no encontrado'),
@@ -434,8 +614,10 @@ module.exports = {
     },
     '/api/v1/pedidos/{id}': {
       get: {
-        tags: ['Pedidos'], summary: 'Ver un pedido (los clientes solo pueden ver los propios)',
-        security: seguridad, parameters: [parametroId],
+        tags: ['Pedidos'],
+        summary: 'Ver detalle y comprobante de un pedido (propio, o cualquiera para Admin/Vendedor)',
+        security: seguridad,
+        parameters: [parametroId],
         responses: {
           200: { description: 'Pedido', content: { 'application/json': { schema: { $ref: '#/components/schemas/Pedido' } } } },
           401: error('Token ausente, inválido o vencido'),
@@ -446,8 +628,10 @@ module.exports = {
     },
     '/api/v1/pedidos/{id}/estado': {
       patch: {
-        tags: ['Pedidos'], summary: 'Cambiar el estado de un pedido (Administrador o Vendedor)',
-        security: seguridad, parameters: [parametroId],
+        tags: ['Pedidos'],
+        summary: 'Cambiar el estado de un pedido (Administrador o Vendedor)',
+        security: seguridad,
+        parameters: [parametroId],
         requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CambiarEstadoPedido' } } } },
         responses: {
           200: { description: 'Estado actualizado', content: { 'application/json': { schema: { $ref: '#/components/schemas/Pedido' } } } },
@@ -460,7 +644,9 @@ module.exports = {
     },
     '/api/v1/reportes/ventas': {
       get: {
-        tags: ['Reportes'], summary: 'Resumen de ventas por período (solo Administrador)', security: seguridad,
+        tags: ['Reportes'],
+        summary: 'Resumen de ventas por período (solo Administrador)',
+        security: seguridad,
         parameters: [
           { name: 'desde', in: 'query', schema: { type: 'string', format: 'date' }, example: '2026-11-01', description: 'Por defecto, hace 30 días' },
           { name: 'hasta', in: 'query', schema: { type: 'string', format: 'date' }, example: '2026-12-01', description: 'Por defecto, hoy' }
@@ -475,7 +661,9 @@ module.exports = {
     },
     '/api/v1/reportes/stock-critico': {
       get: {
-        tags: ['Reportes'], summary: 'Productos con stock bajo (Administrador y Vendedor)', security: seguridad,
+        tags: ['Reportes'],
+        summary: 'Productos con stock crítico (Administrador y Vendedor)',
+        security: seguridad,
         parameters: [
           { name: 'umbral', in: 'query', schema: { type: 'integer' }, example: 5, description: 'Stock máximo para considerar crítico (por defecto 5)' }
         ],
@@ -488,14 +676,16 @@ module.exports = {
       }
     },
     '/api/v1/reportes/categorias': {
-  get: {
-    tags: ['Reportes'], summary: 'Cantidad de productos y stock total por categoría (Administrador y Vendedor)', security: seguridad,
-    responses: {
-      200: { description: 'Lista de categorías con su cantidad de productos y stock total' },
-      401: error('Token ausente, inválido o vencido'),
-      403: error('Rol insuficiente')
+      get: {
+        tags: ['Reportes'],
+        summary: 'Cantidad de productos y stock acumulado por categoría (Administrador y Vendedor)',
+        security: seguridad,
+        responses: {
+          200: { description: 'Lista de categorías con su cantidad de productos y stock total' },
+          401: error('Token ausente, inválido o vencido'),
+          403: error('Rol insuficiente')
+        }
+      }
     }
-  }
-}
   }
 };
