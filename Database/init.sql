@@ -113,3 +113,24 @@ CREATE TABLE IF NOT EXISTS punto_retiro (
   es_tienda BOOLEAN NOT NULL DEFAULT FALSE,
   activo    BOOLEAN NOT NULL DEFAULT TRUE
 );
+
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS empresa_envio VARCHAR(30);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS codigo_seguimiento VARCHAR(40);
+
+CREATE TABLE IF NOT EXISTS pedido_historial (
+  id SERIAL PRIMARY KEY,
+  pedido_id INT NOT NULL REFERENCES pedido(id) ON DELETE CASCADE,
+  estado_anterior VARCHAR(20),
+  estado_nuevo VARCHAR(20) NOT NULL,
+  fecha TIMESTAMP NOT NULL DEFAULT NOW(),
+  usuario_id INT REFERENCES usuario(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_pedido_historial_pedido ON pedido_historial(pedido_id);
+
+INSERT INTO pedido_historial (pedido_id, estado_anterior, estado_nuevo, fecha, usuario_id)
+SELECT p.id, NULL, p.estado, p.fecha, p.usuario_id
+FROM pedido p
+WHERE NOT EXISTS (SELECT 1 FROM pedido_historial h WHERE h.pedido_id = p.id);
+
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS punto_retiro_id INT REFERENCES punto_retiro(id);

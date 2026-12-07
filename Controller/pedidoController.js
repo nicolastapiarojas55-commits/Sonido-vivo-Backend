@@ -17,12 +17,16 @@ async function listar(req, res) {
 }
 
 async function obtener(req, res) {
-  try { res.json(await service.obtener(Number(req.params.id), req.usuario)); }
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Id inválido' });
+  try { res.json(await service.obtener(id, req.usuario)); }
   catch (e) { responderError(res, e); }
 }
 
 async function cambiarEstado(req, res) {
-  try { res.json(await service.cambiarEstado(Number(req.params.id), req.body.estado, req.usuario)); }
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Id inválido' });
+  try { res.json(await service.cambiarEstado(id, req.body.estado, req.usuario, req.body)); }
   catch (e) { responderError(res, e); }
 }
 

@@ -9,5 +9,12 @@ async function listarActivos() {
   );
   return r.rows;
 }
+async function buscarActivoPorId(id) {
+  const r = await pool.query(
+    'SELECT id, nombre, direccion FROM punto_retiro WHERE id = $1 AND activo = TRUE',
+    [id]
+  );
+  return r.rows[0] || null;
+}
 
-module.exports = { listarActivos };
+module.exports = { listarActivos, buscarActivoPorId };
