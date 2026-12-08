@@ -132,7 +132,7 @@ Documentación interactiva disponible (Swagger) en: `http://[IP-EC2]:3000/api-do
 * **Redis y Rotación de Sesiones:** Cada Refresh Token posee un identificador único (`jti`) guardado en Redis (`refresh:<usuarioId>:<jti>`) con expiración automática (TTL de 7 días). Al renovar el token se aplica rotación (se invalida el `jti` anterior y se emite uno nuevo); si un administrador desactiva a un usuario o este cierra sesión, su clave se elimina de Redis al instante.
 * **Datos ajenos:** Un usuario solo accede a su propia cuenta salvo que posea rol `Administrador`.
 
-Diagrama de secuencia del login: <img width="1428" height="838" alt="imagen" src="https://github.com/user-attachments/assets/ef0f41bb-7334-45b0-b857-a43d477a3f94" />
+Diagrama de secuencia del login: 
 
 ## Cómo ejecutar el proyecto (Paso a paso)
 
@@ -188,7 +188,7 @@ JWT_ACCESS_SECRET=clave_secreta_access_de_al_menos_32_caracteres_123
 JWT_REFRESH_SECRET=clave_secreta_refresh_de_al_menos_32_caracteres_456
 
 # CORS y Cookies (en local usar HTTPS=false)
-FRONTEND_URL=http://localhost:5173
+FRONTEND_URL=http://[IP_ELASTICA]
 HTTPS=false
 
 ```

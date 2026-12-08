@@ -66,7 +66,6 @@ async function arrancarServidor() {
   🎧 ¡Bienvenido a la tienda oficial de Sonido Vivo! 🎧
   ======================================================
   Local (Interno) : http://localhost:${PORT}
-  Red (Externo)   : http://[IP-PUBLICA-DE-EC2]:${PORT}
   Entorno        : Desarrollo
   Base de Datos  : [ OK ] Online y Sincronizada
   Versión Node   : ${process.version}
