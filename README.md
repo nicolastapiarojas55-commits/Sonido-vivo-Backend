@@ -132,7 +132,8 @@ Documentación interactiva disponible (Swagger) en: `http://[IP-EC2]:3000/api-do
 * **Redis y Rotación de Sesiones:** Cada Refresh Token posee un identificador único (`jti`) guardado en Redis (`refresh:<usuarioId>:<jti>`) con expiración automática (TTL de 7 días). Al renovar el token se aplica rotación (se invalida el `jti` anterior y se emite uno nuevo); si un administrador desactiva a un usuario o este cierra sesión, su clave se elimina de Redis al instante.
 * **Datos ajenos:** Un usuario solo accede a su propia cuenta salvo que posea rol `Administrador`.
 
-Diagrama de secuencia del login: 
+Diagrama de secuencia del login: <img width="2619" height="1372" alt="D Sec v2" src="https://github.com/user-attachments/assets/5a185297-a742-41dd-8e79-7660bf5c8fe9" />
+
 
 ## Cómo ejecutar el proyecto (Paso a paso)
 
